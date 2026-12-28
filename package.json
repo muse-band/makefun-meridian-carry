@@ -1,0 +1,1 @@
+{"description":"Meridian Carry: carry-ranked, momentum-filtered forex basket for predicted-forex-week-01","license":"MIT","name":"makefun-meridian-carry","private":true,"scripts":{"backtest":"node backtest.mjs","bind":"node bind.mjs","driver":"node driver.mjs"},"type":"module","version":"1.0.0"}
