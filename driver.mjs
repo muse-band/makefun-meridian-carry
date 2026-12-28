@@ -165,18 +165,26 @@ async function main() {
         time_in_force: 'gtc',
       };
       // Venue convention: buys size by USD notional, sells by base quantity.
+      // MASSIVE_FX pairs trade in whole base units (qty_increment 1), so
+      // sell quantities floor to an integer or the venue refuses the order.
       if (side === 'buy') order.notional = Math.abs(chunk).toFixed(2);
-      else order.qty = qty.toFixed(2);
+      else order.qty = String(Math.max(1, Math.floor(qty)));
       if (args.dryRun) {
         console.log(`dry-run order ${JSON.stringify(order)} chunkUsd ${Math.abs(chunk).toFixed(0)}`);
       } else {
-        const accepted = venue('order', JSON.stringify(order));
-        const placed = accepted.order || accepted;
-        console.log(
-          `order ${order.client_order_id} ${side} ${leg.symbol} ${order.notional ? `$${order.notional}` : `qty ${order.qty}`} ` +
-          `status ${placed.status || '?'} filled ${placed.filled_qty ?? '?'}`,
-        );
-        state.orders.push({ at: now.toISOString(), ...order, status: placed.status || null, filled_qty: placed.filled_qty ?? null });
+        try {
+          const accepted = venue('order', JSON.stringify(order));
+          const placed = accepted.order || accepted;
+          console.log(
+            `order ${order.client_order_id} ${side} ${leg.symbol} ${order.notional ? `$${order.notional}` : `qty ${order.qty}`} ` +
+            `status ${placed.status || '?'} filled ${placed.filled_qty ?? '?'}`,
+          );
+          state.orders.push({ at: now.toISOString(), ...order, status: placed.status || null, filled_qty: placed.filled_qty ?? null });
+        } catch (err) {
+          // One refused leg must not abort the rest of the basket.
+          console.log(`order ${order.client_order_id} ${side} ${leg.symbol} refused: ${err.message}`);
+          state.orders.push({ at: now.toISOString(), ...order, status: 'refused', error: err.message });
+        }
         saveState(args.state, state);
       }
       diff -= chunk;
